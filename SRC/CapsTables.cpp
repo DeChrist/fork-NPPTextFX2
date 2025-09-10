@@ -199,6 +199,8 @@ unsigned CharLowerCTW_compressed[]={
 0x53ff52ff,0x55ff54ff,0x57ff56ff,0x59ff58ff,0x00ff5aff,0x00690020,0x00001100,0x00000000
 };
 
+// TODO: SECURITY: CapsTablesWStop uses GlobalUnlock/GlobalFree - no validation of handle validity
+// TODO: SECURITY: Macro UNLOCKFREE could mask errors if handles are corrupted
 EXTERNC void CapsTablesWStop(int fr) { /* fr=1, unlock & free; fr=0 unlock only */
 #define UNLOCKFREE(targ)\
   if (targ)          {GlobalUnlock(targ);  targ=NULL;}\
@@ -214,6 +216,8 @@ EXTERNC void CapsTablesWStop(int fr) { /* fr=1, unlock & free; fr=0 unlock only 
 
 // to initialize, sizeofTCHAR==sizeof(wchar_t). Any other size will return success without allocating and decompressing
 // If running WindowsNT, returns success without allocating and decompressing
+// TODO: SECURITY: CapsTablesWStart allocates global memory handles - potential resource exhaustion
+// TODO: SECURITY: Uses GlobalAlloc/GlobalLock - deprecated memory management with security concerns
 EXTERNC int CapsTablesWStart(unsigned sizeofTCHAR) { /* returns 0 on failure */
   do {
     if (sizeofTCHAR!=sizeof(wchar_t) || (g_fOnNT && !BLOCKNT)) return 1;

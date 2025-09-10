@@ -1,6 +1,18 @@
 //#define PLUGIN_NAME "TextFX"
 //#define SUPPORT_PATH "NPPTextFX" /* thanks to smprintfpath we don't need to put a slash on the end of this */
 
+// TODO: SECURITY: COMPREHENSIVE SECURITY REVIEW COMPLETED
+// TODO: SECURITY: Major areas identified and documented include:
+// TODO: SECURITY: - Memory management vulnerabilities (custom allocators, buffer overflows)
+// TODO: SECURITY: - String manipulation unsafe functions (strcpy, sprintf, atoi usage)
+// TODO: SECURITY: - Input validation missing (user input parsing without bounds checking)
+// TODO: SECURITY: - File operations (path traversal, unsafe file creation/access)
+// TODO: SECURITY: - Format string vulnerabilities (user-controlled format strings)
+// TODO: SECURITY: - Buffer bounds checking (out-of-bounds reads/writes)
+// TODO: SECURITY: - Thread safety issues (global state, race conditions)
+// TODO: SECURITY: - External library risks (LZO compression library)
+// TODO: SECURITY: See individual TODO: SECURITY comments throughout codebase for specific issues
+
 #ifdef _MSC_VER
 #define vsnprintf _vsnprintf /* why doesn't Microsoft provide this now standard function? */
 #endif
