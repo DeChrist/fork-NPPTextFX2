@@ -173,6 +173,10 @@ BOOL HighPerformance;
 /* realloc() is incorrectly designed. It leaves the original block intact if a block of the new size can't be allocated.
   This is never useful therefore it's a bad design which we will fix. We will free the original block if a
   new block can't be allocated. */
+// TODO: SECURITY: ReallocFree modifies standard realloc behavior - could lead to use-after-free bugs
+// TODO: SECURITY: Consider using _expand() or _msize() to check available space before reallocation
+// TODO: SECURITY: Add size overflow checks (size > SIZE_MAX - sizeof(header)) before calling realloc
+// TODO: SECURITY: Validate memblock pointer is not corrupted before accessing
 EXTERNC void *ReallocFree(void *memblock, size_t size) {
   void *rv=realloc(memblock,size);
   if (memblock && size && !rv) free(memblock);
@@ -180,6 +184,10 @@ EXTERNC void *ReallocFree(void *memblock, size_t size) {
 }
 
 #if NPPDEBUG
+// TODO: SECURITY: Global malloc tracking array has fixed size - could overflow with >100 allocations
+// TODO: SECURITY: g_mallocstack is not thread-safe - race conditions possible in multi-threaded code
+// TODO: SECURITY: Buffer overflow protection relies on magic bytes - insufficient for detecting partial overwrites
+// TODO: SECURITY: No protection against double-free vulnerabilities in the tracking system
 /* We control all malloc/realloc/free buffers. We add 3 bytes to the buffer size and place
    1 check code at the beginning and 2 at the end. If any of those are modifed then we know
    that the caller has gone beyond the bounds. */
@@ -193,6 +201,11 @@ struct _MALLOC_STACK {
 #define SAFEEND sizeof(int)
 // wants the fake buf and fake ct
 // returns the real buf
+// TODO: SECURITY: freesafebounds assumes buffer was allocated with guard bytes - no validation
+// TODO: SECURITY: Guard byte pattern (255-i) is predictable and could be accidentally written by code
+// TODO: SECURITY: Only checks for overwrites at specific positions, partial overwrites may go undetected
+// TODO: SECURITY: MessageBox calls in bounds checking could be exploited for UI manipulation
+// TODO: SECURITY: No protection against heap corruption or metadata tampering
 EXTERNC void *freesafebounds(void *bf,unsigned ct,const char *title) {
   if (bf) {
     unsigned i;
@@ -210,6 +223,10 @@ EXTERNC void *freesafebounds(void *bf,unsigned ct,const char *title) {
 
 // wants the real buf and fake ct
 // returns the fake buf
+// TODO: SECURITY: reallocsafebounds calls ReallocFree which may free original buffer on failure
+// TODO: SECURITY: Guard byte initialization pattern (255-i) same as check pattern - weak protection
+// TODO: SECURITY: No size overflow check before adding SAFEBEGIN+SAFEEND to allocation size
+// TODO: SECURITY: Integer overflow possible if ct is near SIZE_MAX
 EXTERNC void *reallocsafebounds(void *bf,unsigned ct) {
   void *bf2;
   bf2=ReallocFree(bf,ct+(SAFEBEGIN+SAFEEND));
@@ -227,6 +244,10 @@ EXTERNC void *reallocsafebounds(void *bf,unsigned ct) {
   return(bf2);
 }
 
+// TODO: SECURITY: freesafe linear search through g_mallocstack array is O(n) and not thread-safe
+// TODO: SECURITY: No validation that 'bf' pointer is actually allocated by this system
+// TODO: SECURITY: Double-free vulnerability: no check if buffer already freed (memset doesn't prevent reuse)
+// TODO: SECURITY: Use-after-free: caller may still have pointers to freed buffer
 EXTERNC void freesafe(void *bf,const char *title) {
   if (bf) {
     unsigned i; for(i=0; i<NELEM(g_mallocstack); i++) if (g_mallocstack[i].buf==bf) {
@@ -238,9 +259,15 @@ EXTERNC void freesafe(void *bf,const char *title) {
     MessageBox(0,"free() buffer never allocated",title, MB_OK|MB_ICONSTOP);
     return;
   }
+  // TODO: SECURITY: MessageBox for NULL buffer free - potential information disclosure
   MessageBox(0,"free() NULL buffer",title, MB_OK|MB_ICONSTOP);
 }
 
+// TODO: SECURITY: reallocsafeX has complex control flow with goto - error prone for security bugs
+// TODO: SECURITY: Buffer tracking lookup is linear search - vulnerable to timing attacks
+// TODO: SECURITY: No atomic operations - race conditions possible in multi-threaded environment
+// TODO: SECURITY: MessageBox calls could be used for denial of service by triggering many dialogs
+// TODO: SECURITY: Size parameter 'ct' not validated for reasonable limits or overflow
 EXTERNC void *reallocsafeX(void *bf,unsigned ct,char *title,int allownull) {
   void *bf2=NULL;
   if (ct) {
@@ -431,6 +458,12 @@ doit:
      they are no longer valid. The next call will start *destlen at 0 and will attempt to allocate *destsz or strlen(source) bytes of memory depending on destlen
    maxlen is the maximum number of characters to copy from source, or (unsigned)-1 to copy all characters. */
 // someday we may need a strncpyarmfree() which frees source after it is used
+// TODO: SECURITY: strncpyarm assumes source is null-terminated when maxlen=(unsigned)-1 
+// TODO: SECURITY: No validation of strlen(source) result - could read beyond valid memory
+// TODO: SECURITY: Integer overflow possible when calculating new buffer size (destlen + source length)
+// TODO: SECURITY: Heap exploitation risk: "hackers will trash heap" is not sufficient protection
+// TODO: SECURITY: No validation that *dest pointer is actually heap-allocated vs stack/static
+// TODO: SECURITY: Failed realloc leaves *dest NULL but *destsz/*destlen with stale values - use after free risk
 EXTERNC int strncpyarm(char **dest, tsize_t *destsz, tsize_t *destlen, const char *source, size_t maxlen
 #if NPPDEBUG
 ,char *title
@@ -542,6 +575,11 @@ EXTERNC int memsetarm(char **dest,tsize_t *destsz,tsize_t *destlen,int chr,size_
      * snprintfX() does not return the total number bytes that would be
          needed to store the entire string when there is not enough space
    If you need any of that functionality, you must call the real functions and deal with the bugs as vsarmprintf() does */
+// TODO: SECURITY: snprintfX calls vsnprintf with user-controlled format string - format string vulnerability
+// TODO: SECURITY: No validation of format string for malicious format specifiers like %n
+// TODO: SECURITY: Return value of vsnprintf not properly validated - could be negative or very large
+// TODO: SECURITY: Casting rv to (unsigned)-1 comparison could hide errors 
+// TODO: SECURITY: No protection against format string attacks if format parameter is user-controlled
 EXTERNC size_t snprintfX(char *buffer,tsize_t buffersz,const char *format,...) {
   size_t rv=0;
   va_list ap;
@@ -563,6 +601,9 @@ EXTERNC size_t snprintfX(char *buffer,tsize_t buffersz,const char *format,...) {
    smprintf() handles the broken vsnprintf() implementations that return -1 when there isn't enough space
      or ones that ensure or don't ensure a \0 at the end
    The v...() routines are rarely used directly. They are made so the non v routine wrappers and custom wrappers can be built.*/
+// TODO: SECURITY: vsarmprintf uses vsnprintf with user-controlled format - format string vulnerability risk
+// TODO: SECURITY: Complex buffer resizing logic could lead to integer overflows
+// TODO: SECURITY: Multiple calls to vsnprintf may have inconsistent behavior across platforms
 EXTERNC size_t vsarmprintf(char **dest,tsize_t *destsz,tsize_t *destlen,const char *format,va_list ap2) {
   size_t vs=0,destlen1,destsz1=*destsz;
   char *dest1=*dest;
@@ -1676,8 +1717,14 @@ int _closeX(HANDLE hnd) {
 #define O_WRONLY GENERIC_WRITE
 #define O_RDWR (GENERIC_READ|GENERIC_WRITE)
 #define O_BINARY 0
+// TODO: SECURITY: _openX macro expands to CreateFile with minimal security - no validation of filename
+// TODO: SECURITY: No path traversal protection - could access files outside intended directory  
+// TODO: SECURITY: OPEN_EXISTING allows access to any existing file - potential information disclosure
 #define _openX(filename,oflags,shflags) CreateFile(filename,oflags,shflags,NULL,OPEN_EXISTING,0,NULL)
 
+// TODO: SECURITY: _creatX creates files with CREATE_ALWAYS - overwrites existing files without warning
+// TODO: SECURITY: No filename validation - vulnerable to path traversal and special device names
+// TODO: SECURITY: File created with user-controlled name and attributes - potential privilege escalation
 #define _creatX(filename,attrib) CreateFile(filename,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,attrib,NULL)
 
 EXTERNC DWORD _writeX(HANDLE handle,const void *buf,DWORD len) {
@@ -2189,6 +2236,8 @@ EXTERNC unsigned insertclipboardcolumn(char **dest,unsigned *destsz,unsigned *de
         flags |= FLAG_END;
         search++;
         if ((stmp=strchr(search,'$'))) {
+          // TODO: SECURITY: atoi called on user input without validation - could cause integer overflow
+          // TODO: SECURITY: No bounds checking on atoi result - negative values may cause undefined behavior
           offset1=atoi(search);
           search=stmp+1;
         } else offset1=0;
@@ -2205,6 +2254,9 @@ EXTERNC unsigned insertclipboardcolumn(char **dest,unsigned *destsz,unsigned *de
           chn2=strcspn(cmd,"+-");
           if (cmd[chn2]=='+') cdx=1;
           else if (cmd[chn2]=='-') cdx=-1;
+          // TODO: SECURITY: atoi on user-controlled input without validation - integer overflow possible
+          // TODO: SECURITY: strtokX result not validated before passing to atoi - could be NULL
+          // TODO: SECURITY: No bounds checking on parsed integer values
           cstart *= atoi(strtokX(cmd,&uIndex,"+-"));
           cdx    *= atoi(strtokX(cmd,&uIndex,"+-"));
           memcpy(buf,"0",2);
@@ -4885,9 +4937,11 @@ EXTERNC void convertall(char cmd,unsigned flags,const char *s1,const char *s2,co
     case 'Z': rv=strchrstrans(&tx,&txsz,&sln,NULL,s1,strlen(s1),s2); break;
     case '&': rv=prepostpendlines(&tx,&txsz,&sln,*s3=='s'?0:1,s1,strlen(s1),s2,strlen(s2),s3+1,strlen(s3+1),s4,strlen(s4)); break;
     case ',': rv=lineup(&tx,&txsz,&sln,clip?*clip:*s1,SENDMSGTOCED(currentEdit, SCI_GETUSETABS, 0, 0),SENDMSGTOCED(currentEdit, SCI_GETTABWIDTH, 0, 0),1 /* C-STRING */); break;
+    // TODO: SECURITY: atoi on potentially untrusted input s1 without validation
     case '\t': rv=space2tabs(&tx,&txsz,&sln,SENDMSGTOCED(currentEdit, SCI_GETUSETABS, 0, 0),s1?atoi(s1):SENDMSGTOCED(currentEdit, SCI_GETTABWIDTH, 0, 0),0); break;
     case '|': rv=insertclipboardcolumn(&tx,&txsz,&sln,clip,p1diff); break;
     case 'W':
+    // TODO: SECURITY: atoi called on clip data without validation - potential integer overflow
     case 'w': rv=rewraptexttest(&tx,&txsz,&sln,(cmd=='W'?0:((clip&&isdigit(*clip))?atoi(clip):1)),eoltype); break;
     case 'h': rv=stripHTMLtags(&tx,&txsz,&sln,s1); break;
     case 'i': rv=indentlines(&tx,&txsz,&sln,SENDMSGTOCED(currentEdit, SCI_GETUSETABS, 0, 0),SENDMSGTOCED(currentEdit, SCI_GETTABWIDTH, 0, 0)); break;
@@ -4896,6 +4950,7 @@ EXTERNC void convertall(char cmd,unsigned flags,const char *s1,const char *s2,co
     case ' ': rv=killwhitenonqt(tx,&sln,s1[0]=='v'?1:0); break;
     case '"': rv=findqtstrings(&tx,&txsz,&sln,clip?clip:s1,s2[0]=='v'?1:0); break;
     case 't': rv=trimtrailingspace(tx,&sln); break;
+    // TODO: SECURITY: atol on user input s1 without validation - potential overflow or negative values
     case 'd': rv=deleteblanklines(tx,&sln,atol(s1)); break;
     //case 'N': rv=deleteeverynthline(tx,txsz,&sln,atoi(s1)); break;
     case 'A': rv=reindentcode(&tx,&txsz,&sln,SENDMSGTOCED(currentEdit, SCI_GETUSETABS, 0, 0),SENDMSGTOCED(currentEdit, SCI_GETTABWIDTH, 0, 0)); break;
@@ -7667,6 +7722,9 @@ BOOL APIENTRY DllMain(HINSTANCE hInst, DWORD reason, LPVOID lpvReserved) {
     testmallocsafe();
 #endif
     osv.dwOSVersionInfoSize=sizeof(OSVERSIONINFO); GetVersionEx(&osv); g_fOnNT = osv.dwPlatformId == VER_PLATFORM_WIN32_NT;
+    // TODO: SECURITY: CreateFileMapping with predictable name could allow other processes to access/hijack the mapping
+    // TODO: SECURITY: No security descriptor specified - may inherit insecure permissions
+    // TODO: SECURITY: Named file mapping visible system-wide - potential information disclosure or denial of service
     if (!(g_fLoadonce=CreateFileMapping( (HANDLE) INVALID_HANDLE_VALUE, NULL,PAGE_READWRITE, 0,4,"Notepad++" PLUGIN_NAME))) return FALSE;
     // Windows automatically closes this FileMapping when the last owner quits.
     if (GetLastError() == ERROR_ALREADY_EXISTS) {

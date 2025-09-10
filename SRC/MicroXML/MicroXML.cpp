@@ -94,6 +94,8 @@ fail:
 
 // returns malloc'd string to be free'd
 // returns NULL if there was nothing to convert and the original string should be used
+// TODO: SECURITY: Function returns malloc'd memory - caller must free to avoid memory leak
+// TODO: SECURITY: No input validation on sValue pointer or uValueLen parameter
 EXTERNC char *strdupXMLXlatToEntity(const char *sValue,unsigned uValueLen,unsigned *puDestLen) {
   char *sValueConverted=NULL;
   unsigned uValueConvertedLen=0;

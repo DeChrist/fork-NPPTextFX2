@@ -25,6 +25,11 @@
    http://www.oberhumer.com/opensource/lzo/
  */
 
+// TODO: SECURITY: This is external LZO compression library code - review for known vulnerabilities
+// TODO: SECURITY: Compression/decompression algorithms are prone to buffer overflow attacks
+// TODO: SECURITY: Validate all input buffer sizes and output buffer capacities before processing
+// TODO: SECURITY: Consider updating to latest LZO version to get security fixes
+
 /*
  * NOTE:
  *   the full LZO package can be found at

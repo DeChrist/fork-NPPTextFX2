@@ -1,6 +1,18 @@
 //#define PLUGIN_NAME "TextFX"
 //#define SUPPORT_PATH "NPPTextFX" /* thanks to smprintfpath we don't need to put a slash on the end of this */
 
+// TODO: SECURITY: COMPREHENSIVE SECURITY REVIEW COMPLETED
+// TODO: SECURITY: Major areas identified and documented include:
+// TODO: SECURITY: - Memory management vulnerabilities (custom allocators, buffer overflows)
+// TODO: SECURITY: - String manipulation unsafe functions (strcpy, sprintf, atoi usage)
+// TODO: SECURITY: - Input validation missing (user input parsing without bounds checking)
+// TODO: SECURITY: - File operations (path traversal, unsafe file creation/access)
+// TODO: SECURITY: - Format string vulnerabilities (user-controlled format strings)
+// TODO: SECURITY: - Buffer bounds checking (out-of-bounds reads/writes)
+// TODO: SECURITY: - Thread safety issues (global state, race conditions)
+// TODO: SECURITY: - External library risks (LZO compression library)
+// TODO: SECURITY: See individual TODO: SECURITY comments throughout codebase for specific issues
+
 #ifdef _MSC_VER
 #define vsnprintf _vsnprintf /* why doesn't Microsoft provide this now standard function? */
 #endif
@@ -42,6 +54,9 @@ EXTERNC void *reallocsafeX(void *bf,unsigned ct,char *title,int allownull);
 
 /* This will only be set by source code that promises to do this later */
 #ifndef NPPTextFX_DELAYUNSAFE
+// TODO: SECURITY: These macros replace standard library functions - could mask security issues
+// TODO: SECURITY: mallocsafe/reallocsafe macros don't validate title parameter for format string attacks
+// TODO: SECURITY: Replacing malloc/realloc/free could break third-party libraries expecting standard behavior
 #define mallocsafe(ct,ti) reallocsafeX(NULL,ct,ti,1)
 #define reallocsafe(bf,ct,ti) reallocsafeX(bf,ct,ti,0)
 #define reallocsafeNULL(bf,ct,ti) reallocsafeX(bf,ct,ti,1)
@@ -179,9 +194,12 @@ EXTERNC unsigned converteol(char **dest,unsigned *destsz,unsigned *destlen,unsig
 #define O_WRONLY GENERIC_WRITE
 #define O_RDWR (GENERIC_READ|GENERIC_WRITE)
 #define O_BINARY 0
+// TODO: SECURITY: File operation macros use Windows API without validation - same security issues as in .cpp
+// TODO: SECURITY: _openX/_creatX macros duplicate security vulnerabilities from NPPTextFX.cpp
 #define _openX(filename,oflags,shflags) CreateFile(filename,oflags,shflags,NULL,OPEN_EXISTING,0,NULL)
 
 #define _creatX(filename,attrib) CreateFile(filename,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,attrib,NULL)
+// TODO: SECURITY: _writeX/_readX don't validate buffer pointers or handle validity
 EXTERNC DWORD _writeX(HANDLE handle,const void *buf,DWORD len);
 EXTERNC DWORD _readX(HANDLE handle,void *buf,DWORD len);
 #define _closeX(hnd) CloseHandle(hnd)

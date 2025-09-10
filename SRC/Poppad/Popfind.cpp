@@ -528,6 +528,7 @@ static void SetWindowCharacter(HWND hwnd,char c) {
   case 0: szText[0]='\0'; break;
   case '\n':
   case '\r':
+    // TODO: SECURITY: strcpy safe here due to fixed source, but consider using safer alternatives
     strcpy(szText,"\\n");
     break;
   default:
@@ -930,6 +931,8 @@ badcols:  pfr->uCol1=pfr->uCol2=0;
           }
         } else {
           unsigned uIndex=0;
+          // TODO: SECURITY: atoi called on strtokX result without validation - could be NULL
+          // TODO: SECURITY: No input validation on column numbers - negative or very large values possible
           int uCol1=atoi(strtokX(szCols,&uIndex,"- \t"));
           int uCol2=atoi(strtokX(szCols,&uIndex,"- \t"));
           if (uCol1<1 || (uCol2<uCol1 && uCol2)) goto badcols;
