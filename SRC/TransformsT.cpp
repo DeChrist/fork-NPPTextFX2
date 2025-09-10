@@ -31,6 +31,10 @@
    code is not included to generate the declarations so only the function declaration needs
    to use TCHARDYNAMIC. */
 
+// TODO: SECURITY: meminvertcase modifies buffer in-place without bounds checking beyond destlen
+// TODO: SECURITY: No validation that str points to writable memory of at least destlen bytes  
+// TODO: SECURITY: CapsTablesWStart/Stop functions not analyzed for thread safety
+// TODO: SECURITY: Pointer arithmetic (str<end; str++) vulnerable to integer overflow if destlen is very large
 EXTERNC unsigned TFUNCTION(meminvertcase)(TCHARDYNAMIC *str,unsigned destlen)
 #ifdef TFUNCTIONCODE
 {
@@ -50,6 +54,9 @@ EXTERNC unsigned TFUNCTION(meminvertcase)(TCHARDYNAMIC *str,unsigned destlen)
 #endif
 
 //returns number of characters altered
+// TODO: SECURITY: memsentencecase has same buffer safety issues as meminvertcase
+// TODO: SECURITY: Logic assumes null termination but operates on length-based buffer
+// TODO: SECURITY: isspace() call on str[1] could read beyond buffer bounds at end of buffer
 EXTERNC unsigned TFUNCTION(memsentencecase)(TCHARDYNAMIC *str,unsigned destlen)
 #ifdef TFUNCTIONCODE
 {
@@ -60,6 +67,7 @@ EXTERNC unsigned TFUNCTION(memsentencecase)(TCHARDYNAMIC *str,unsigned destlen)
   if (CapsTablesWStart(sizeof(*str)) && str) for(end=str+destlen; str<end; str++) {
     if (IsCharLowerX(*str)) {if (waspunct) { *str = CharUpperX(*str); n++;}}
     else if (IsCharUpperX(*str)) { if (!waspunct) {*str = CharLowerX(*str); n++;}}
+    // TODO: SECURITY: CRITICAL - str[1] access could read beyond buffer bounds when str == end-1
     else if (*str==TEXT('.') || *str==TEXT('!') || *str==TEXT('?')) {if (isspace(str[1])) waspunct=TRUE;}
     if (IsCharAlphaNumericX(*str)) waspunct=FALSE;
   }
@@ -71,6 +79,8 @@ EXTERNC unsigned TFUNCTION(memsentencecase)(TCHARDYNAMIC *str,unsigned destlen)
 #endif
 
 //returns number of characters altered
+// TODO: SECURITY: mempropercase same buffer safety issues as other mem* functions
+// TODO: SECURITY: In-place buffer modification without validation of write permissions
 EXTERNC unsigned TFUNCTION(mempropercase)(TCHARDYNAMIC *str,unsigned destlen)
 #ifdef TFUNCTIONCODE
 {
